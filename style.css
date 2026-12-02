@@ -64,3 +64,30 @@ body[data-theme="paper"] { background: #f2f2f2; }
 #admin .row button:hover { background: rgba(255,138,61,.14); border-color: var(--accent); }
 #admin .note { margin-top: 14px; color: var(--mute); font-size: 11px; }
 @media (max-width: 560px) { #admin { left: 10px; width: auto; top: auto; max-height: 62vh; } }
+
+/* ---- Shortcuts ---- */
+#shortcutsBtn { position: fixed; top: 14px; left: 14px; z-index: 5; height: 32px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(12px); color: var(--ink);
+  font: 600 11px var(--font); cursor: pointer; letter-spacing: .03em; transition: border-color .2s, color .2s; }
+#shortcutsBtn:hover, #shortcutsBtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+#shortcutsPanel[hidden] { display: none; }
+#shortcutsPanel { position: fixed; top: 54px; left: 14px; z-index: 6; width: min(268px, calc(100vw - 28px));
+  padding: 14px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--line);
+  box-shadow: 0 24px 64px rgba(0,0,0,.52); color: var(--ink); font: 12px/1.4 var(--font); }
+.shortcuts-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px;
+  border-bottom: 1px solid var(--line); font-weight: 700; font-size: 13px; }
+#shortcutsClose { width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.05); color: var(--mute); font: 500 14px/1 var(--font); cursor: pointer;
+  transition: border-color .15s, color .15s; }
+#shortcutsClose:hover { border-color: var(--accent); color: var(--accent); }
+.shortcuts-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.shortcut-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 9px; text-align: left;
+  background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 10px; color: var(--ink);
+  cursor: pointer; transition: background .15s, border-color .15s; font: 12px/1.3 var(--font); }
+.shortcut-item:hover { background: rgba(255,138,61,.14); border-color: var(--accent); }
+.shortcut-item kbd { min-width: 34px; padding: 3px 7px; text-align: center; border-radius: 6px;
+  background: rgba(0,0,0,.45); border: 1px solid var(--line); color: var(--accent); font: 600 11px var(--mono); }
+.shortcut-item span { display: flex; flex-direction: column; min-width: 0; }
+.shortcut-item strong { font-weight: 600; font-size: 12px; }
+.shortcut-item small { color: var(--mute); font-size: 11px; }
+.shortcuts-tip { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--mute); font-size: 10.5px; line-height: 1.45; }

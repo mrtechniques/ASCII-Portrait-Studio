@@ -726,6 +726,58 @@
     calib = { done: true };
   }
 
+  // ---------- Shortcuts popover ----------
+  const shortcutsBtn = document.getElementById("shortcutsBtn");
+  const shortcutsPanel = document.getElementById("shortcutsPanel");
+  const shortcutsList = document.getElementById("shortcutsList");
+  const shortcutsClose = document.getElementById("shortcutsClose");
+  const SHORTCUTS = [
+    { key: "c", label: "C", name: "Calibrate", desc: "Click eyes & chin", close: true },
+    { key: "d", label: "D", name: "Debug shapes", desc: "Toggle photo & green guides" },
+    { key: "t", label: "T", name: "Theme", desc: "Switch Dark / Paper" },
+    { key: "s", label: "S", name: "Save PNG", desc: "Download current frame" },
+    { key: "r", label: "R", name: "Replay", desc: "Restart opening reveal" },
+    { key: "a", label: "A", name: "Studio panel", desc: "Open / close controls", adminOnly: true },
+    { key: "escape", label: "Esc", name: "Cancel", desc: "Exit calibration or close", close: true },
+  ];
+  function renderShortcuts() {
+    if (!shortcutsList) return;
+    const adminBtn = document.getElementById("adminBtn");
+    const hasAdmin = !!(adminBtn && !adminBtn.hidden);
+    shortcutsList.textContent = "";
+    for (const item of SHORTCUTS) {
+      if (item.adminOnly && !hasAdmin) continue;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "shortcut-item";
+      const kbd = document.createElement("kbd");
+      kbd.textContent = item.label;
+      const info = document.createElement("span");
+      const title = document.createElement("strong");
+      title.textContent = item.name;
+      const desc = document.createElement("small");
+      desc.textContent = item.desc;
+      info.append(title, desc);
+      btn.append(kbd, info);
+      btn.addEventListener("click", () => {
+        if (item.close) setShortcutsOpen(false);
+        window.ASCII.key(item.key);
+      });
+      shortcutsList.append(btn);
+    }
+  }
+  function setShortcutsOpen(open) {
+    if (!shortcutsPanel || !shortcutsBtn) return;
+    if (open) renderShortcuts();
+    shortcutsPanel.hidden = !open;
+    shortcutsBtn.setAttribute("aria-expanded", String(open));
+  }
+  if (shortcutsBtn && shortcutsPanel) {
+    shortcutsBtn.addEventListener("click", () => setShortcutsOpen(shortcutsPanel.hidden));
+    if (shortcutsClose) shortcutsClose.addEventListener("click", () => setShortcutsOpen(false));
+    window.addEventListener("hashchange", () => { if (!shortcutsPanel.hidden) renderShortcuts(); });
+  }
+
   // ---------- Interaction ----------
   const setMouse = (x, y) => {
     if (!mouse.active && mouse.presence < 0.05) { mouse.sx = x; mouse.sy = y; }  // no swoop in from far away
@@ -735,7 +787,8 @@
   document.addEventListener("pointerleave", () => { mouse.active = false; });
   window.addEventListener("blur", () => { mouse.active = false; });
   window.addEventListener("pointerdown", (e) => {
-    if (e.target.closest && e.target.closest("#welcome, #toast pre, #admin, #adminBtn, #credit")) return;
+    if (e.target.closest && e.target.closest("#welcome, #toast pre, #admin, #adminBtn, #credit, #shortcutsBtn, #shortcutsPanel")) return;
+    if (shortcutsPanel && !shortcutsPanel.hidden) setShortcutsOpen(false);
     if (calib && calib.done) { calib = null; showToast(""); return; }
     if (calib) { calibClick(e.clientX, e.clientY); return; }
     setMouse(e.clientX, e.clientY);
@@ -744,6 +797,7 @@
   window.addEventListener("keydown", (e) => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
+    if (e.key === "?") { setShortcutsOpen(shortcutsPanel ? shortcutsPanel.hidden : false); return; }
     if (k === "t") { theme = theme === "dark" ? "paper" : "dark"; localStorage.setItem("ascii-theme", theme); applyTheme(); }
     if (k === "s") {   // save the current frame
       const dpr = canvas.width / window.innerWidth;
@@ -756,7 +810,10 @@
     if (k === "r") startTime = performance.now();
     if (k === "d") debug = !debug;
     if (k === "c") startCalib();
-    if (k === "escape" && calib) { calib = null; showToast(""); }
+    if (k === "escape") {
+      if (calib) { calib = null; showToast(""); }
+      else if (shortcutsPanel && !shortcutsPanel.hidden) setShortcutsOpen(false);
+    }
   });
   let resizeTimer;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(build, 150); });
