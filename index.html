@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ASCII Portrait Studio · mr_techniques</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
+
+  <!-- Shown only when no photo is embedded yet -->
+  <div id="welcome" hidden>
+    <div class="card">
+      <span class="tag">mr_techniques · studio</span>
+      <h1>ASCII Portrait<br /><em>Studio</em></h1>
+      <p>Turn any photo into a living portrait made of glowing characters.<br />
+         Your photo stays on your device: nothing is uploaded.</p>
+      <label class="button">Choose a photo<input id="picker" type="file" accept="image/*" hidden /></label>
+      <span class="small">or drop an image anywhere on this page</span>
+      <nav class="links">
+        <a href="https://instagram.com/mr_techniques" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://github.com/mrtechniques" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </div>
+
+  <div id="credit">
+    <a href="https://instagram.com/mr_techniques" target="_blank" rel="noopener">@mr_techniques</a>
+  </div>
+
+  <div id="toast" hidden></div>
+
+  <script src="portrait.js"></script>
+  <!-- Your own photo + settings (exported from the admin panel, never committed) -->
+  <script src="my-portrait.js" onerror="this.remove()"></script>
+  <script src="animated-ascii.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
