@@ -11,7 +11,7 @@
   const $ = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
   const PRESETS = { Classic: "  .:-~=+*?!7%8@0", Blocks: " ░▒▓█", Binary: "  01", Dots: "  .:oO0@", Minimal: "  .-+#@" };
-  const COLORS = ["original", "mono", "green", "amber", "cyan"];
+  const COLORS = ["original", "rgb", "mono", "green", "amber", "cyan"];
   // [group, label, path, min, max, step, rebuild?]
   const SL = [
     ["Look", "Character size", "cfg.charSize", 6, 16, 0.5, 1],
@@ -74,7 +74,9 @@
   btn.onclick = toggle;
   window.addEventListener("keydown", (e) => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-    if (isAdmin() && e.key.toLowerCase() === "a") toggle();
+    const k = e.key.toLowerCase();
+    if (isAdmin() && k === "a") toggle();
+    if (!panel.hidden && (k === "t" || k === "k")) setTimeout(render, 0);
   });
   document.body.append(btn, panel);
   window.addEventListener("hashchange", () => { btn.hidden = !isAdmin(); if (btn.hidden) panel.hidden = true; });
@@ -100,7 +102,7 @@
     };
     const ramp = $("input", { type: "text", value: A.cfg.ramp, title: "Characters from light to dense (start with a space)" });
     ramp.onchange = () => { if (ramp.value.length > 1) { A.cfg.ramp = ramp.value; A.apply(false); save(); } };
-    sel("Theme", ["dark", "paper"], A.theme, (v) => { A.theme = v; });
+    sel("Theme", ["dark", "paper", "terminal", "hacker"], A.theme, (v) => { A.theme = v; });
     sel("Colour", COLORS, A.cfg.color, (v) => { A.cfg.color = v; A.apply(false); });
     sel("Characters", [...Object.keys(PRESETS), "Custom"], Object.keys(PRESETS).find((k) => PRESETS[k] === A.cfg.ramp) || "Custom",
       (v) => { if (PRESETS[v]) { A.cfg.ramp = PRESETS[v]; ramp.value = PRESETS[v]; A.apply(false); } });

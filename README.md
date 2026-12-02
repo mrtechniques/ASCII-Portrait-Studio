@@ -87,7 +87,8 @@ Click **? Shortcuts** in the top-left corner (or press **`?`**) to view and clic
 | `?` / **? Shortcuts** | Show or hide the clickable shortcuts panel |
 | `C` | Set-up: click eyes and chin |
 | `D` | Show the photo and all settings as green shapes |
-| `T` | Switch between dark (colour on black) and paper (colour ink on white) |
+| `T` | Cycle themes: `dark`, `paper`, `terminal` (CRT phosphor + scanlines), `hacker` (Matrix digital rain + glitch) |
+| `K` | Cycle colour modes: `original`, `rgb` (animated spectrum), `mono`, `green`, `amber`, `cyan` |
 | `S` | Save the current frame as a PNG |
 | `R` | Replay the reveal |
 | `Esc` | Cancel set-up or close the shortcuts panel |

@@ -7,6 +7,8 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; overflow: hidden; background: #050506; touch-action: none; user-select: none; font-family: var(--font); }
 body[data-theme="paper"] { background: #f2f2f2; }
+body[data-theme="terminal"] { background: #050a08; --accent: #4ef2a1; --accent2: #9bffcc; }
+body[data-theme="hacker"] { background: #020502; --accent: #00ff41; --accent2: #8aff9c; }
 #portrait { position: fixed; inset: 0; display: block; cursor: crosshair; }
 
 /* ---- Welcome ---- */

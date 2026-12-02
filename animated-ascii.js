@@ -25,8 +25,18 @@
   const canvas = document.getElementById("portrait");
   const ctx = canvas.getContext("2d");
 
+  const THEMES = ["dark", "paper", "terminal", "hacker"];
+  const COLORS = ["original", "rgb", "mono", "green", "amber", "cyan"];
+  const TINTS = { mono: [1, 1, 1], green: [0.25, 1, 0.4], amber: [1, 0.7, 0.2], cyan: [0.3, 0.9, 1] };
+  const rgbColor = (c, r, val, t) => {
+    const ph = c * 0.08 + r * 0.05 - t * 2.2;
+    const ch = (o) => clamp((0.18 + 0.82 * (0.5 + 0.5 * Math.sin(ph + o))) * val, 0, 255) | 0;
+    return `rgb(${ch(0)},${ch(2.094)},${ch(4.189)})`;
+  };
+
   let settings = window.PORTRAIT_SETTINGS || {};
-  let theme = localStorage.getItem("ascii-theme") || "dark"; // "dark" | "paper"
+  const savedTheme = localStorage.getItem("ascii-theme");
+  let theme = THEMES.includes(savedTheme) ? savedTheme : "dark"; // "dark" | "paper" | "terminal" | "hacker"
   let image = null;
   let cells = [];        // every visible character of the portrait
   let grid = [];         // grid[row][col] -> cell or null
@@ -36,6 +46,7 @@
   let bg = { cols: 0, rows: 0, w: 0, h: 0, skip: null };
   let mouseRadius = 180;
   let grain = null;
+  let scanlines = null;
   let startTime = performance.now();
   let debug = false;
 
@@ -316,11 +327,13 @@
 
   // Character + colour for every cell depend on the theme.
   function applyTheme() {
+    const isDark = theme !== "paper";
+    const themeTint = theme === "terminal" ? [0.4, 1, 0.65] : theme === "hacker" ? [0.12, 1, 0.32] : null;
     document.body.dataset.theme = theme;
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
       // High contrast: shadows thin out, skin and highlights become bright solid glyphs.
-      const n = clamp(((theme === "dark" ? lum : 1 - lum) - 0.04) / 0.92, 0, 1);
+      const n = clamp(((isDark ? lum : 1 - lum) - 0.04) / 0.92, 0, 1);
       // Dark hair still gets light strokes; edge characters get lighter so the outline dissolves.
       const ink = (0.2 + 0.8 * Math.pow(n, 0.85)) * (0.45 + 0.55 * cell.fade);
       cell.ink = ink;
@@ -330,23 +343,34 @@
       const grey = (R + G + B) / 3, sat = 1.35;
       let r = grey + (R - grey) * sat, g = grey + (G - grey) * sat, b = grey + (B - grey) * sat;
       const m = Math.max(r, g, b, 1);
-      const value = theme === "dark" ? 120 + ink * 135 : 110 - ink * 100;
+      const value = isDark ? 120 + ink * 135 : 110 - ink * 100;
+      cell.val = value;
       r = clamp((r / m) * value, 0, 255) | 0; g = clamp((g / m) * value, 0, 255) | 0; b = clamp((b / m) * value, 0, 255) | 0;
-      const tint = { mono: [1, 1, 1], green: [0.25, 1, 0.4], amber: [1, 0.7, 0.2], cyan: [0.3, 0.9, 1] }[cfg.color];
+      const tint = TINTS[cfg.color] || (cfg.color === "original" ? themeTint : null);
       if (tint) { r = clamp(value * tint[0], 0, 255) | 0; g = clamp(value * tint[1], 0, 255) | 0; b = clamp(value * tint[2], 0, 255) | 0; }
-      cell.color = `rgb(${r},${g},${b})`;
+      cell.color = cfg.color === "rgb" ? rgbColor(cell.c, cell.r, value, 0) : `rgb(${r},${g},${b})`;
     }
     // Film grain texture, made once.
-    grain = document.createElement("canvas");
-    grain.width = grain.height = 160;
-    const g = grain.getContext("2d");
-    const img = g.createImageData(160, 160);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = Math.random() * 255;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+    if (!grain) {
+      grain = document.createElement("canvas");
+      grain.width = grain.height = 160;
+      const g = grain.getContext("2d");
+      const img = g.createImageData(160, 160);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = Math.random() * 255;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      grain = ctx.createPattern(grain, "repeat");
     }
-    g.putImageData(img, 0, 0);
-    grain = ctx.createPattern(grain, "repeat");
+    if (!scanlines) {
+      const sc = document.createElement("canvas");
+      sc.width = 1; sc.height = 3;
+      const sctx = sc.getContext("2d");
+      sctx.fillStyle = "rgba(0,0,0,0.34)";
+      sctx.fillRect(0, 2, 1, 1);
+      scanlines = ctx.createPattern(sc, "repeat");
+    }
   }
 
   // Collect the cells inside each eye so we can blink and move the pupils.
@@ -384,14 +408,14 @@
     const W = window.innerWidth, H = window.innerHeight;
     const t = (now - startTime) / 1000;
     const motion = calib && !calib.done ? 0 : reduceMotion ? 0.2 : 1;   // hold still during set-up
-    const dark = theme === "dark";
+    const dark = theme !== "paper";
     const S = stage;
 
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip();
-    ctx.fillStyle = dark ? "#050505" : "#f2f2f2";
+    ctx.fillStyle = theme === "paper" ? "#f2f2f2" : theme === "terminal" ? "#050a08" : theme === "hacker" ? "#020502" : "#050505";
     ctx.fillRect(S.x, S.y, S.w, S.h);
     if (!cells.length) { ctx.restore(); return; }
 
@@ -450,12 +474,13 @@
     ctx.textBaseline = "top";
     let lastStyle = "";
     const glowing = [];   // characters to re-draw with a light overlay
+    const isRgb = cfg.color === "rgb";
 
     for (const cell of cells) {
       // Reveal: characters scramble, then settle into place.
       const p = (t - cell.delay) / 0.7;
       if (p <= 0) continue;
-      let ch = cell.ch, color = cell.color, alpha = cell.fade;
+      let ch = cell.ch, color = isRgb ? rgbColor(cell.c, cell.r, cell.val, t * motion) : cell.color, alpha = cell.fade;
       if (p < 1) {
         alpha *= p;
         ch = SCRAMBLE[(Math.floor(t * 30 + cell.seed * 100)) % SCRAMBLE.length];
@@ -499,9 +524,15 @@
       // Eyes: move pupils toward the gaze, close the lids when blinking.
       if (cell.eye && p >= 1) {
         const src = grid[cell.r - Math.round(gaze.y)]?.[cell.c - Math.round(gaze.x * 2)];
-        if (src && src.eye && Math.abs(cell.eye.u) < 0.85) { ch = src.ch; color = src.color; }
+        if (src && src.eye && Math.abs(cell.eye.u) < 0.85) {
+          ch = src.ch;
+          color = isRgb ? rgbColor(src.c, src.r, src.val, t * motion) : src.color;
+        }
         const lidLine = -1 + 2.2 * blink;   // lid moves from top (-1) to bottom
-        if (cell.eye.v < lidLine - 0.35) { ch = cell.eye.lid.ch; color = cell.eye.lid.color; }
+        if (cell.eye.v < lidLine - 0.35) {
+          ch = cell.eye.lid.ch;
+          color = isRgb ? rgbColor(cell.eye.lid.c, cell.eye.lid.r, cell.eye.lid.val, t * motion) : cell.eye.lid.color;
+        }
         else if (cell.eye.v < lidLine + 0.35 && blink > 0.05) { ch = "-"; color = dark ? "#2a2a2a" : "#111"; }
       }
 
@@ -532,6 +563,11 @@
 
       // Shimmer: a few random characters twinkle each moment.
       if (p >= 1 && hash(cell.c, cell.r, Math.floor(t * 4)) > 0.996) glow = Math.max(glow, 0.6);
+      // Hacker mode: occasional subtle cyber glyph glitch.
+      if (theme === "hacker" && p >= 1 && motion > 0.2 && hash(cell.c, cell.r, Math.floor(t * 9)) > 0.992) {
+        ch = SCRAMBLE[Math.floor(hash(cell.r, cell.c, Math.floor(t * 15)) * SCRAMBLE.length)];
+        glow = Math.max(glow, 0.7);
+      }
 
       if (ch === " ") continue;
       if (color + alpha !== lastStyle) {
@@ -542,7 +578,7 @@
     }
 
     // Light overlay for glowing characters: fades smoothly with the glow amount.
-    ctx.fillStyle = dark ? "#ffffff" : "#000000";
+    ctx.fillStyle = theme === "hacker" ? "#a8ffba" : theme === "terminal" ? "#b8ffdc" : dark ? "#ffffff" : "#000000";
     for (let i = 0; i < glowing.length; i += 4) {
       ctx.globalAlpha = Math.min(1, glowing[i + 3] * 0.8);
       ctx.fillText(glowing[i], glowing[i + 1], glowing[i + 2]);
@@ -583,29 +619,49 @@
     const S = stage;
     ctx.font = `${bg.h * 0.95}px ${FONT}`;
     ctx.textBaseline = "top";
-    ctx.fillStyle = dark ? "rgb(200,200,200)" : "rgb(90,90,90)";
     const tm = t * motion;
     const fade = smooth(0, 1.5, t);
-    for (let r = 0; r < bg.rows; r++) {
+    if (theme === "hacker") {
       for (let c = 0; c < bg.cols; c++) {
-        if (bg.skip[r * bg.cols + c]) continue;
-        // Layered waves = cheap smooth noise.
-        const n = Math.sin(c * 0.09 + tm * 0.35) + Math.sin(r * 0.15 - tm * 0.25 + c * 0.03) +
-                  Math.sin((c + r) * 0.05 + tm * 0.2);
-        const v = (n + 3) / 6;                                   // 0..1
-        // Diagonal beam from the top-left corner.
-        const u = c / bg.cols, w = r / bg.rows;
-        const beam = Math.exp(-Math.pow((u - 0.15 - w * 0.55) * 4.2, 2)) * (1 - w * 0.5);
-        const level = v * (0.35 + beam * 0.9);
-        if (level < 0.26) continue;
-        ctx.globalAlpha = fade * clamp((level - 0.26) * (dark ? 0.9 : 0.6), 0, 0.45);
-        ctx.fillText(BG_RAMP[clamp(Math.floor(level * BG_RAMP.length), 1, BG_RAMP.length - 1)], S.x + c * bg.w, S.y + r * bg.h);
+        const speed = 4 + hash(c, 77) * 9;
+        const len = 7 + Math.floor(hash(c, 31) * 12);
+        const head = (tm * speed + hash(c, 13) * bg.rows * 2) % (bg.rows + len);
+        const start = Math.max(0, Math.floor(head - len));
+        const end = Math.min(bg.rows - 1, Math.floor(head));
+        for (let r = start; r <= end; r++) {
+          if (bg.skip[r * bg.cols + c]) continue;
+          const dist = head - r;
+          const isHead = dist < 1;
+          ctx.fillStyle = isHead ? "#d8ffe2" : "#00ff41";
+          ctx.globalAlpha = fade * (isHead ? 0.72 : (1 - dist / len) * 0.44);
+          const ch = SCRAMBLE[Math.floor(hash(c, r, Math.floor(tm * 8)) * SCRAMBLE.length)];
+          ctx.fillText(ch, S.x + c * bg.w, S.y + r * bg.h);
+        }
       }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = theme === "terminal" ? "rgb(100,240,170)" : dark ? "rgb(200,200,200)" : "rgb(90,90,90)";
+      for (let r = 0; r < bg.rows; r++) {
+        for (let c = 0; c < bg.cols; c++) {
+          if (bg.skip[r * bg.cols + c]) continue;
+          // Layered waves = cheap smooth noise.
+          const n = Math.sin(c * 0.09 + tm * 0.35) + Math.sin(r * 0.15 - tm * 0.25 + c * 0.03) +
+                    Math.sin((c + r) * 0.05 + tm * 0.2);
+          const v = (n + 3) / 6;                                   // 0..1
+          // Diagonal beam from the top-left corner.
+          const u = c / bg.cols, w = r / bg.rows;
+          const beam = Math.exp(-Math.pow((u - 0.15 - w * 0.55) * 4.2, 2)) * (1 - w * 0.5);
+          const level = v * (0.35 + beam * 0.9);
+          if (level < 0.26) continue;
+          ctx.globalAlpha = fade * clamp((level - 0.26) * (dark ? 0.9 : 0.6), 0, 0.45);
+          ctx.fillText(BG_RAMP[clamp(Math.floor(level * BG_RAMP.length), 1, BG_RAMP.length - 1)], S.x + c * bg.w, S.y + r * bg.h);
+        }
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
     // Floating dust motes.
-    ctx.fillStyle = dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.2)";
+    ctx.fillStyle = theme === "hacker" ? "rgba(40,255,100,0.35)" : theme === "terminal" ? "rgba(110,255,180,0.3)" : dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.2)";
     for (const d of dust) {
       const x = S.x + ((d.x + t * 0.004 * d.s) % 1) * S.w;
       const y = S.y + ((d.y - t * 0.006 * d.s + 1) % 1) * S.h + Math.sin(t * 0.5 + d.p) * 8;
@@ -637,6 +693,17 @@
     vig.addColorStop(1, dark ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.25)");
     ctx.fillStyle = vig;
     ctx.fillRect(S.x, S.y, S.w, S.h);
+
+    if ((theme === "terminal" || theme === "hacker") && scanlines) {
+      ctx.save();
+      ctx.fillStyle = scanlines;
+      ctx.fillRect(S.x, S.y, S.w, S.h);
+      if (theme === "terminal" && !reduceMotion) {
+        ctx.fillStyle = "rgba(110,255,180,0.035)";
+        ctx.fillRect(S.x, S.y + ((t * 55) % S.h), S.w, 28);
+      }
+      ctx.restore();
+    }
 
     if (grain) {
       ctx.save();
@@ -731,14 +798,22 @@
   const shortcutsPanel = document.getElementById("shortcutsPanel");
   const shortcutsList = document.getElementById("shortcutsList");
   const shortcutsClose = document.getElementById("shortcutsClose");
+  let toastTimer = null;
+  const flashToast = (html) => {
+    if (calib) return;
+    clearTimeout(toastTimer);
+    showToast(html);
+    toastTimer = setTimeout(() => { if (!calib) showToast(""); }, 1800);
+  };
   const SHORTCUTS = [
-    { key: "c", label: "C", name: "Calibrate", desc: "Click eyes & chin", close: true },
-    { key: "d", label: "D", name: "Debug shapes", desc: "Toggle photo & green guides" },
-    { key: "t", label: "T", name: "Theme", desc: "Switch Dark / Paper" },
-    { key: "s", label: "S", name: "Save PNG", desc: "Download current frame" },
-    { key: "r", label: "R", name: "Replay", desc: "Restart opening reveal" },
-    { key: "a", label: "A", name: "Studio panel", desc: "Open / close controls", adminOnly: true },
-    { key: "escape", label: "Esc", name: "Cancel", desc: "Exit calibration or close", close: true },
+    { key: "c", label: "C", name: "Calibrate", desc: () => "Click eyes & chin", close: true },
+    { key: "d", label: "D", name: "Debug shapes", desc: () => "Toggle photo & green guides" },
+    { key: "t", label: "T", name: "Theme", desc: () => `Dark · Paper · Terminal · Hacker (${theme})` },
+    { key: "k", label: "K", name: "Colour", desc: () => `Original · RGB · Mono · Tint (${cfg.color})` },
+    { key: "s", label: "S", name: "Save PNG", desc: () => "Download current frame" },
+    { key: "r", label: "R", name: "Replay", desc: () => "Restart opening reveal" },
+    { key: "a", label: "A", name: "Studio panel", desc: () => "Open / close controls", adminOnly: true },
+    { key: "escape", label: "Esc", name: "Cancel", desc: () => "Exit calibration or close", close: true },
   ];
   function renderShortcuts() {
     if (!shortcutsList) return;
@@ -756,7 +831,7 @@
       const title = document.createElement("strong");
       title.textContent = item.name;
       const desc = document.createElement("small");
-      desc.textContent = item.desc;
+      desc.textContent = item.desc();
       info.append(title, desc);
       btn.append(kbd, info);
       btn.addEventListener("click", () => {
@@ -798,7 +873,18 @@
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
     if (e.key === "?") { setShortcutsOpen(shortcutsPanel ? shortcutsPanel.hidden : false); return; }
-    if (k === "t") { theme = theme === "dark" ? "paper" : "dark"; localStorage.setItem("ascii-theme", theme); applyTheme(); }
+    if (k === "t") {
+      theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+      localStorage.setItem("ascii-theme", theme); applyTheme();
+      flashToast(`Theme: <b>${theme}</b>`);
+      if (shortcutsPanel && !shortcutsPanel.hidden) renderShortcuts();
+    }
+    if (k === "k") {
+      cfg.color = COLORS[(COLORS.indexOf(cfg.color) + 1) % COLORS.length];
+      applyTheme();
+      flashToast(`Colour: <b>${cfg.color}</b>`);
+      if (shortcutsPanel && !shortcutsPanel.hidden) renderShortcuts();
+    }
     if (k === "s") {   // save the current frame
       const dpr = canvas.width / window.innerWidth;
       const out = document.createElement("canvas");
@@ -825,7 +911,12 @@
     get settings() { return settings; },
     set settings(v) { settings = v; if (image) build(); },
     get theme() { return theme; },
-    set theme(v) { theme = v; localStorage.setItem("ascii-theme", v); if (cells.length) applyTheme(); },
+    set theme(v) {
+      theme = THEMES.includes(v) ? v : "dark";
+      localStorage.setItem("ascii-theme", theme);
+      applyTheme();
+      if (shortcutsPanel && !shortcutsPanel.hidden) renderShortcuts();
+    },
     apply(rebuild) { if (!image) return; rebuild ? build() : applyTheme(); },
     key: (k) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k })),
   };
