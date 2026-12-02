@@ -78,15 +78,19 @@ In `animated-ascii.js` you can also change:
 
 ## Controls
 
+Click **? Shortcuts** in the top-left corner (or press **`?`**) to view and click any shortcut button directly.
+
 | Do this | What happens |
 |---|---|
 | Move the mouse | Gentle ripples and a soft spotlight follow the cursor; the eyes follow you |
 | Click / tap | A ripple spreads through the portrait |
+| `?` / **? Shortcuts** | Show or hide the clickable shortcuts panel |
 | `C` | Set-up: click eyes and chin |
 | `D` | Show the photo and all settings as green shapes |
 | `T` | Switch between dark (colour on black) and paper (colour ink on white) |
 | `S` | Save the current frame as a PNG |
 | `R` | Replay the reveal |
+| `Esc` | Cancel set-up or close the shortcuts panel |
 | Drop a photo | Load a different photo instantly |
 
 ## What's alive
